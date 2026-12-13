@@ -14,6 +14,9 @@ configuration:
 "GameRegistration": { "FrontUrl": "http://localhost:4202" }
 ```
 
+`FrontUrl` is the root that holds the language folders of a production build (`fr-FR/`, `en-US/`): the shell reads
+`remoteEntry.json` and the logo in the folder of the language it is showing, or at the root under `ng serve`.
+
 Set `GameRegistration:Enabled` to `false` to keep a microservice out of the platform.
 
 ## Rules
