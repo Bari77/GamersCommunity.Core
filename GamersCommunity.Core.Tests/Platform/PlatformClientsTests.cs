@@ -1,0 +1,105 @@
+using GamersCommunity.Core.Exceptions;
+using GamersCommunity.Core.Platform;
+using GamersCommunity.Core.Rabbit;
+using GamersCommunity.Core.Tests.Support;
+using Newtonsoft.Json.Linq;
+using Serilog.Core;
+
+namespace GamersCommunity.Core.Tests.Platform;
+
+public class PlatformClientsTests
+{
+    private static readonly Guid A = Guid.Parse("00000000-0000-0000-0000-00000000000a");
+    private static readonly Guid B = Guid.Parse("00000000-0000-0000-0000-00000000000b");
+    private static readonly BusMessage Publish = new() { Caller = new CallerIdentity { Subject = "subject" } };
+
+    [Fact]
+    public async Task Friendship_is_asked_once_for_both_directions()
+    {
+        var rpc = new StubRpcClient(_ => """{"areFriends":true}""");
+        var friends = new PlatformFriendsClient(rpc, Logger.None);
+
+        Assert.True(await friends.AreFriendsAsync(B, A));
+        Assert.True(await friends.AreFriendsAsync(A, B));
+
+        var (queue, message) = Assert.Single(rpc.Calls);
+        Assert.Equal("platform_queue", queue);
+        Assert.Equal("Friends", message.Resource);
+        Assert.Equal("ARE_FRIENDS", message.Action);
+        Assert.Equal($$"""{"firstUserPublicId":"{{A}}","secondUserPublicId":"{{B}}"}""", message.Data);
+    }
+
+    [Fact]
+    public async Task Friendship_defaults_to_strangers()
+    {
+        var rpc = new StubRpcClient(_ => throw new RpcException());
+        var friends = new PlatformFriendsClient(rpc, Logger.None);
+
+        Assert.False(await friends.AreFriendsAsync(A, B));
+        Assert.False(await friends.AreFriendsAsync(A, A));
+        Assert.False(await friends.AreFriendsAsync(Guid.Empty, B));
+        Assert.False(await friends.AreFriendsAsync(A, Guid.Empty));
+        Assert.Single(rpc.Calls);
+    }
+
+    [Fact]
+    public async Task A_caller_without_sanction_can_publish_and_is_cached()
+    {
+        var rpc = new StubRpcClient(_ => """{"banned":false}""");
+        var sanctions = new PlatformSanctionsClient(rpc, Logger.None);
+
+        await sanctions.EnsureCanPublishAsync(Publish);
+        await sanctions.EnsureCanPublishAsync(Publish);
+
+        var (_, message) = Assert.Single(rpc.Calls);
+        Assert.Equal("Sanctions", message.Action);
+        Assert.Equal("subject", message.Caller?.Subject);
+    }
+
+    [Fact]
+    public async Task Banned_and_muted_callers_are_refused()
+    {
+        var banned = new PlatformSanctionsClient(new StubRpcClient(_ => """{"banned":true}"""), Logger.None);
+        var muted = new PlatformSanctionsClient(
+            new StubRpcClient(_ => """{"banned":false,"activeMute":{"reason":"spam","endDate":"2026-01-02T03:04:05Z"}}"""), Logger.None);
+
+        Assert.Equal("BANNED", (await Assert.ThrowsAsync<ForbiddenException>(() => banned.EnsureCanPublishAsync(Publish))).Code);
+        var mute = await Assert.ThrowsAsync<ForbiddenException>(() => muted.EnsureCanPublishAsync(Publish));
+        Assert.Equal("MUTED", mute.Code);
+        Assert.Equal("You are muted until 2026-01-02 03:04:05Z: spam", mute.Message);
+    }
+
+    [Fact]
+    public async Task Moderation_fails_closed_except_for_unknown_accounts()
+    {
+        var unknown = new PlatformSanctionsClient(new StubRpcClient(_ => throw new RpcException("UNAUTHORIZED")), Logger.None);
+        var down = new PlatformSanctionsClient(new StubRpcClient(_ => throw new RpcException("TIMEOUT")), Logger.None);
+
+        await unknown.EnsureCanPublishAsync(Publish);
+        Assert.Equal(
+            "SANCTIONS_UNAVAILABLE",
+            (await Assert.ThrowsAsync<InternalServerErrorException>(() => down.EnsureCanPublishAsync(Publish))).Code);
+        await Assert.ThrowsAsync<UnauthorizedException>(() => down.EnsureCanPublishAsync(new BusMessage()));
+    }
+
+    [Fact]
+    public async Task Managed_channels_use_the_platform_contract()
+    {
+        var rpc = new StubRpcClient(_ => "null");
+        IPlatformConversationsClient conversations = new PlatformConversationsClient(rpc, Logger.None);
+
+        await conversations.EnsureGuildChannelAsync("key", "Title", null, A);
+        await conversations.AddGuildMemberAsync("key", B);
+        await conversations.RemoveGuildMemberAsync("key", B);
+        await conversations.DeleteGuildChannelAsync("key");
+
+        Assert.Equal(["ENSURE_GUILD", "ADD_GUILD_MEMBER", "REMOVE_GUILD_MEMBER", "DELETE_GUILD"], rpc.Calls.Select(c => c.Message.Action));
+        Assert.All(rpc.Calls, c =>
+        {
+            Assert.Equal("Conversations", c.Message.Resource);
+            Assert.Equal("key", (string?)JObject.Parse(c.Message.Data!)["managedKey"]);
+        });
+        Assert.Equal($$"""{"managedKey":"key","title":"Title","ownerUserPublicId":"{{A}}"}""", rpc.Calls[0].Message.Data);
+        Assert.Equal($$"""{"managedKey":"key","userPublicId":"{{B}}"}""", rpc.Calls[1].Message.Data);
+    }
+}
