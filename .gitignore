@@ -8,3 +8,4 @@ artifacts/
 
 # Stryker.NET reports
 StrykerOutput/
+TestResults/

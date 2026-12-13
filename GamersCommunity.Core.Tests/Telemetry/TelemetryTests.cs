@@ -6,7 +6,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
-using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Serilog;
@@ -21,13 +20,7 @@ public sealed class TelemetryTests : IDisposable
         Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
     };
 
-    public TelemetryTests()
-    {
-        ActivitySource.AddActivityListener(_listener);
-
-        // The SDK installs the W3C propagators; creating a provider is what the hosts do at startup.
-        Sdk.CreateTracerProviderBuilder().Build().Dispose();
-    }
+    public TelemetryTests() => ActivitySource.AddActivityListener(_listener);
 
     public void Dispose() => _listener.Dispose();
 
