@@ -48,6 +48,12 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
     protected abstract string Queue { get; }
 
     /// <summary>
+    /// True when a missed event does not matter because the publisher repeats it. The queue then only lives as
+    /// long as the connection, and every instance gets its own, so that all of them receive every event.
+    /// </summary>
+    protected virtual bool Transient => false;
+
+    /// <summary>
     /// Handles one event. Unknown types should be ignored rather than throwing, so that a publisher
     /// can introduce new events without breaking existing subscribers.
     /// </summary>
@@ -64,6 +70,7 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
             {
                 await using var connection = await _factory.CreateConnectionAsync(stoppingToken);
                 await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
+                var queue = Transient ? $"{Queue}_{Guid.NewGuid():N}" : Queue;
 
                 await channel.ExchangeDeclareAsync(
                     exchange: Exchange,
@@ -74,15 +81,15 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
                     cancellationToken: stoppingToken);
 
                 await channel.QueueDeclareAsync(
-                    queue: Queue,
-                    durable: true,
-                    exclusive: false,
-                    autoDelete: false,
+                    queue: queue,
+                    durable: !Transient,
+                    exclusive: Transient,
+                    autoDelete: Transient,
                     arguments: null,
                     cancellationToken: stoppingToken);
 
                 await channel.QueueBindAsync(
-                    queue: Queue,
+                    queue: queue,
                     exchange: Exchange,
                     routingKey: string.Empty,
                     arguments: null,
@@ -141,7 +148,7 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
                 };
 
                 await channel.BasicConsumeAsync(
-                    queue: Queue,
+                    queue: queue,
                     autoAck: false,
                     consumer: consumer,
                     cancellationToken: stoppingToken);

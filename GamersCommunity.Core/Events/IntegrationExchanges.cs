@@ -14,4 +14,14 @@ public static class IntegrationExchanges
     /// Broadcasts state owned by the Platform microservice (identity, presence, ...).
     /// </summary>
     public const string PlatformEvents = "platform_events";
+
+    /// <summary>
+    /// Carries the manifest of every running game. Repeated, hence read through transient queues.
+    /// </summary>
+    public const string GameAnnouncements = "game_announcements";
+
+    /// <summary>
+    /// Carries the list of enabled games, owned by the Platform. Repeated, hence read through transient queues.
+    /// </summary>
+    public const string GameCatalog = "game_catalog";
 }

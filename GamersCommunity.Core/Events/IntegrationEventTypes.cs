@@ -6,4 +6,8 @@ namespace GamersCommunity.Core.Events;
 public static class IntegrationEventTypes
 {
     public const string UserIdentityChanged = "user.identity.changed";
+
+    public const string GameAnnounced = "game.announced";
+
+    public const string GameCatalog = "game.catalog";
 }
