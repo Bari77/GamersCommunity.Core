@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using OpenTelemetry;
+using OpenTelemetry.Trace;
 
 namespace GamersCommunity.Core.Tests.Support;
 
