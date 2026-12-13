@@ -38,7 +38,7 @@ public static class GamersCommunityConsumerHost
         });
 
         services.AddSingleton<Serilog.ILogger>(_ => Log.Logger);
-        services.AddScoped<BusRouter>();
+        services.AddSingleton(provider => new BusRouter(provider.GetRequiredService<IServiceScopeFactory>()));
         services.AddScoped<TConsumer>();
         services.AddHostedService<ConsumerWorker<TConsumer>>();
         return services;
