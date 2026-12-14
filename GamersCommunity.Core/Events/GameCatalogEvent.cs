@@ -1,7 +1,8 @@
 namespace GamersCommunity.Core.Events;
 
 /// <summary>
-/// Published by the Platform at a regular interval and whenever a game is registered, enabled or disabled.
+/// Published by the Platform at startup, on each <see cref="GameDiscoveryRequestedEvent"/>, at a slow regular interval, and
+/// whenever a game is registered, enabled or disabled.
 /// </summary>
 /// <remarks>
 /// Always carries the full list, so a subscriber only needs the latest one.

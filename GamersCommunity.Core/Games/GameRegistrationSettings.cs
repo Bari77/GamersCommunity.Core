@@ -18,8 +18,8 @@ public sealed class GameRegistrationSettings
     public string FrontUrl { get; set; } = string.Empty;
 
     /// <summary>
-    /// Time between two announcements. The Gateway and the Platform forget nothing while they run; this only
-    /// bounds how long they need to find the game again after a restart.
+    /// Time between two periodic announcements. A restarted Gateway or Platform asks the games to announce themselves
+    /// at once, so this is only a safety net, e.g. for a discovery request lost while the broker restarted.
     /// </summary>
-    public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(10);
+    public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(5);
 }

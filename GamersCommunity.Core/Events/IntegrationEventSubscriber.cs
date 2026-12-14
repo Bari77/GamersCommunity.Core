@@ -62,6 +62,13 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
     /// <param name="ct">Cancellation token.</param>
     protected abstract Task HandleAsync(string type, string json, CancellationToken ct);
 
+    /// <summary>
+    /// Runs each time the queue is bound and consumed, at startup and after every reconnection. A transient subscriber
+    /// can ask here for the state it missed, e.g. with
+    /// <see cref="GameDiscoveryExtensions.RequestGameDiscoveryAsync"/>. A failure is logged and does not drop the subscription.
+    /// </summary>
+    protected virtual Task OnSubscribedAsync(CancellationToken ct) => Task.CompletedTask;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -154,6 +161,15 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
                     cancellationToken: stoppingToken);
 
                 logger.Information("Subscribed to '{Exchange}' through queue '{Queue}'.", Exchange, Queue);
+
+                try
+                {
+                    await OnSubscribedAsync(stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.Warning(ex, "Subscriber on '{Queue}' could not finish its startup step.", Queue);
+                }
 
                 await Task.Delay(Timeout.Infinite, stoppingToken);
             }

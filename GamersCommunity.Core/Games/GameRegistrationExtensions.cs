@@ -41,6 +41,7 @@ public static class GameRegistrationExtensions
         services.AddOptions<GameRegistrationSettings>().Bind(section);
         services.TryAddSingleton<IIntegrationEventPublisher, RabbitIntegrationEventPublisher>();
         services.AddSingleton(manifest);
+        services.AddGameDiscoveryResponder(manifest.Id);
         services.AddHostedService<GameAnnouncer>();
         return services;
     }

@@ -17,7 +17,7 @@ public class GameAnnouncerTests
     {
         var publisher = new FlakyPublisher();
         var settings = Options.Create(new GameRegistrationSettings { Interval = TimeSpan.FromMilliseconds(20) });
-        using var announcer = new GameAnnouncer(Game, publisher, settings, Logger.None);
+        using var announcer = new GameAnnouncer(Game, publisher, new GameDiscoveryRequests(), settings, Logger.None);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 
         await announcer.StartAsync(default);
@@ -30,6 +30,42 @@ public class GameAnnouncerTests
         Assert.NotEqual(first.Event.EventId, second.Event.EventId);
         Assert.True(announcer.ExecuteTask!.IsCompletedSuccessfully);
     }
+
+    [Fact]
+    public async Task Announces_again_as_soon_as_discovery_is_requested()
+    {
+        var publisher = new RecordingPublisher();
+        var requests = new GameDiscoveryRequests();
+        var settings = Options.Create(new GameRegistrationSettings { Interval = TimeSpan.FromHours(1) });
+        using var announcer = new GameAnnouncer(Game, publisher, requests, settings, Logger.None);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        await announcer.StartAsync(default);
+        await publisher.Sent.Reader.ReadAsync(timeout.Token);
+        requests.Request();
+        var second = await publisher.Sent.Reader.ReadAsync(timeout.Token);
+        await announcer.StopAsync(default);
+
+        Assert.IsType<GameAnnouncedEvent>(second.Event);
+    }
+
+    [Fact]
+    public async Task Requests_received_while_one_is_pending_count_as_one()
+    {
+        var requests = new GameDiscoveryRequests();
+        requests.Request();
+        requests.Request();
+
+        await requests.WaitAsync(TimeSpan.FromHours(1), default);
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        await requests.WaitAsync(TimeSpan.FromMilliseconds(100), default);
+
+        Assert.True(stopwatch.Elapsed >= TimeSpan.FromMilliseconds(90));
+    }
+
+    [Fact]
+    public void Announces_every_five_minutes_by_default() =>
+        Assert.Equal(TimeSpan.FromMinutes(5), new GameRegistrationSettings().Interval);
 
     [Fact]
     public void A_disabled_registration_needs_no_manifest()
@@ -50,6 +86,18 @@ public class GameAnnouncerTests
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["GameRegistration:Enabled"] = enabled })
             .Build();
+
+    private sealed class RecordingPublisher : IIntegrationEventPublisher
+    {
+        public Channel<(string Exchange, IntegrationEvent Event)> Sent { get; } =
+            Channel.CreateUnbounded<(string Exchange, IntegrationEvent Event)>();
+
+        public Task PublishAsync(string exchange, IntegrationEvent integrationEvent, CancellationToken ct = default)
+        {
+            Sent.Writer.TryWrite((exchange, integrationEvent));
+            return Task.CompletedTask;
+        }
+    }
 
     private sealed class FlakyPublisher : IIntegrationEventPublisher
     {

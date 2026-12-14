@@ -3,9 +3,20 @@
 A game introduces itself to the platform. Nothing outside its repository names it.
 
 1. The game's consumer ships a `game.json` and calls `services.AddGameRegistration(context.Configuration)`.
-2. `GameAnnouncer` publishes it on the `game_announcements` exchange at startup, then every 10 seconds.
-3. The Platform creates or updates the game in its database and publishes the list of enabled games on `game_catalog`.
+2. `GameAnnouncer` publishes it on the `game_announcements` exchange at startup, whenever a discovery request arrives,
+   and every 5 minutes as a safety net (`GameRegistration:Interval`).
+3. The Platform creates or updates the game in its database and publishes the list of enabled games on `game_catalog`
+   (at startup, on each change, on each discovery request, and every 5 minutes).
 4. The Gateway routes a game only when it knows its manifest **and** the Platform lists it as enabled.
+
+## Discovery on demand
+
+The Gateway keeps routes in memory only. Instead of every game repeating itself every few seconds, a service that just
+bound its transient queues publishes a `game.discovery.requested` event on the `game_discovery` exchange
+(`IIntegrationEventPublisher.RequestGameDiscoveryAsync`, usually from `IntegrationEventSubscriber.OnSubscribedAsync`, which
+also runs after a reconnection). Every game answers with its announcement and the Platform with its catalog, within a
+second. `AddGameRegistration` wires the game side; another service answers with `AddGameDiscoveryResponder(id)` and
+waits on `GameDiscoveryRequests` in its periodic loop.
 
 `game.json` holds what never changes between environments (see `GameManifest`). The public URL of the front comes from
 configuration:

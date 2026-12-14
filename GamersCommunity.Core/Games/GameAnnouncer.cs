@@ -6,22 +6,25 @@ using Serilog;
 namespace GamersCommunity.Core.Games;
 
 /// <summary>
-/// Announces the game at startup, then at a regular interval so that a restarted Gateway or Platform finds
-/// it again without any stored configuration.
+/// Announces the game at startup, whenever a Gateway or Platform asks for it, and at a slow regular interval as a
+/// safety net.
 /// </summary>
 public sealed class GameAnnouncer(
     GameManifest manifest,
     IIntegrationEventPublisher publisher,
+    GameDiscoveryRequests requests,
     IOptions<GameRegistrationSettings> settings,
     ILogger logger) : BackgroundService
 {
+    // Retry pace while the broker is unreachable, so that the first announcement is not delayed by a whole interval.
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var failing = false;
-        using var timer = new PeriodicTimer(settings.Value.Interval);
         try
         {
-            do
+            while (!stoppingToken.IsCancellationRequested)
             {
                 try
                 {
@@ -33,13 +36,15 @@ public sealed class GameAnnouncer(
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    // Logged once per outage: the next tick retries anyway.
+                    // Logged once per outage: the next attempt comes soon anyway.
                     if (!failing)
                         logger.Warning(ex, "Could not announce game '{Game}'; retrying.", manifest.Slug);
                     failing = true;
                 }
+
+                var interval = settings.Value.Interval;
+                await requests.WaitAsync(failing && RetryDelay < interval ? RetryDelay : interval, stoppingToken);
             }
-            while (await timer.WaitForNextTickAsync(stoppingToken));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

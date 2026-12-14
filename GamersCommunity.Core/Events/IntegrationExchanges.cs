@@ -16,12 +16,18 @@ public static class IntegrationExchanges
     public const string PlatformEvents = "platform_events";
 
     /// <summary>
-    /// Carries the manifest of every running game. Repeated, hence read through transient queues.
+    /// Carries the manifest of every running game. Sent on request and repeated, hence read through transient queues.
     /// </summary>
     public const string GameAnnouncements = "game_announcements";
 
     /// <summary>
-    /// Carries the list of enabled games, owned by the Platform. Repeated, hence read through transient queues.
+    /// Carries the list of enabled games, owned by the Platform. Sent on request and repeated, hence read through transient queues.
     /// </summary>
     public const string GameCatalog = "game_catalog";
+
+    /// <summary>
+    /// Carries the requests of a Gateway or Platform that just bound its queues: every game announces itself and the
+    /// Platform publishes its catalog at once, instead of waiting for their next periodic emission.
+    /// </summary>
+    public const string GameDiscovery = "game_discovery";
 }
