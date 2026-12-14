@@ -1,9 +1,20 @@
 name: Release
 
+# Releases when the <Version> in the csproj changes on main: the tag is created here,
+# so bumping the version and pushing is enough. A hand-pushed v* tag still works.
 on:
   push:
+    branches:
+      - main
+    paths:
+      - GamersCommunity.Core/GamersCommunity.Core.csproj
+      - .github/workflows/release.yml
     tags:
       - "v*"
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -15,17 +26,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Resolve version from tag
+      - name: Resolve version
         id: ver
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' GamersCommunity.Core/GamersCommunity.Core.csproj)
+          fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          # On main, a version that already has its tag was released before: nothing to do.
+          if [ "$GITHUB_REF_TYPE" != "tag" ] && git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-dotnet@v4
+        if: steps.ver.outputs.release == 'true'
         with:
           dotnet-version: "10.0.x"
 
-      - name: Set package versions from tag
+      - name: Set package versions
+        if: steps.ver.outputs.release == 'true'
         run: |
           VERSION="${{ steps.ver.outputs.version }}"
           sed -i "s|<Version>.*</Version>|<Version>${VERSION}</Version>|" \
@@ -33,6 +57,7 @@ jobs:
             GamersCommunity.Core.Logging/GamersCommunity.Core.Logging.csproj
 
       - name: Restore, build, pack
+        if: steps.ver.outputs.release == 'true'
         run: |
           mkdir -p artifacts
           dotnet restore GamersCommunity.Core.sln
@@ -44,6 +69,7 @@ jobs:
             -p:GeneratePackageOnBuild=false
 
       - name: Push to GitHub Packages
+        if: steps.ver.outputs.release == 'true'
         run: |
           dotnet nuget push "artifacts/*.nupkg" \
             --source "https://nuget.pkg.github.com/Bari77/index.json" \
@@ -51,15 +77,19 @@ jobs:
             --skip-duplicate
 
       - name: Create GitHub Release
+        if: steps.ver.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          # Creates the tag on this commit when the run comes from main.
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Core ${{ steps.ver.outputs.version }}
           generate_release_notes: true
           files: artifacts/*.nupkg
 
       # Lets every consumer receive its GamersCommunity packages bump PR right away (DevKit docs/RENOVATE.md).
       - name: Trigger Renovate
+        if: steps.ver.outputs.release == 'true'
         run: gh api repos/Bari77/GamersCommunity.DevKit/dispatches -f event_type=gamerscommunity-release
         env:
           GH_TOKEN: ${{ secrets.RENOVATE_TOKEN }}

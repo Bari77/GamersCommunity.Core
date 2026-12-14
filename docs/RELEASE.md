@@ -1,16 +1,21 @@
-# Publishing (tags → Release + packages)
+# Publishing (version bump → tag, Release + packages)
 
 ## Principle
 
-Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which:
+`.github/workflows/release.yml` runs when the `<Version>` of `GamersCommunity.Core.csproj` changes on `main`
+(or when a `vX.Y.Z` tag is pushed by hand). When that version has no tag yet, it:
 
-1. Aligns NuGet package versions with the tag
+1. Aligns NuGet package versions with the version
 2. Packs + pushes to **GitHub Packages** (`nuget.pkg.github.com/Bari77`)
-3. Creates a **GitHub Release** with `.nupkg` attachments
+3. Creates the `vX.Y.Z` tag and a **GitHub Release** with `.nupkg` attachments
+4. Wakes Renovate so consumers get their bump
 
-Both packages (`GamersCommunity.Core` and `GamersCommunity.Core.Logging`) **share the same version** as the tag (e.g. `v9.5.0` → `9.5.0`).
+Both packages (`GamersCommunity.Core` and `GamersCommunity.Core.Logging`) **share the same version** (e.g. `9.5.0` → tag `v9.5.0`).
+A push to `main` whose version is already tagged releases nothing.
 
 ## Publish
+
+Set the same `<Version>` in both csproj files, commit, and push to `main`. Pushing a tag by hand still works:
 
 ```bash
 git tag v9.5.0
