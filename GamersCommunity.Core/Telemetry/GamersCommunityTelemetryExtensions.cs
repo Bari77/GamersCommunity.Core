@@ -17,6 +17,8 @@ public static class GamersCommunityTelemetryExtensions
 {
     /// <summary>
     /// Exports traces and metrics when <see cref="TelemetryExport.ResolveOtlpEndpoint"/> returns an endpoint.
+    /// Metrics leave every <see cref="TelemetryExport.MetricExportIntervalMilliseconds"/>, not the SDK's 60 s,
+    /// so one-minute rates downstream always see several points.
     /// The service name is <see cref="TelemetryExport.ServiceName"/>, which matches the Serilog
     /// <c>Application</c> property once <see cref="Logger.Initialize"/> has run.
     /// </summary>
@@ -63,7 +65,12 @@ public static class GamersCommunityTelemetryExtensions
                     Boundaries = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
                     TagKeys = ["db.system.name", "error.type"],
                 })
-                .AddOtlpExporter(options => ConfigureOtlp(options, otlp)));
+                .AddOtlpExporter((options, reader) =>
+                {
+                    ConfigureOtlp(options, otlp);
+                    reader.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds =
+                        TelemetryExport.MetricExportIntervalMilliseconds;
+                }));
 
         return services;
     }

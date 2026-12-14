@@ -19,6 +19,12 @@ public static class TelemetryExport
     public const string DevelopmentEndpoint = "http://127.0.0.1:4317";
 
     /// <summary>
+    /// How often metrics are pushed over OTLP. The SDK default is 60 s, which is as long as the
+    /// one-minute windows the health board reads, so its rates dropped to zero between two pushes.
+    /// </summary>
+    public const int MetricExportIntervalMilliseconds = 5000;
+
+    /// <summary>
     /// Service name stamped by <see cref="Logger.Initialize"/>, read when the tracer provider starts.
     /// </summary>
     public static string ServiceName =>
