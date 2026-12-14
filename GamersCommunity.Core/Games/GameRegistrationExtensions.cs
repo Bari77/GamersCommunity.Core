@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using GamersCommunity.Core.Events;
+using GamersCommunity.Core.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -37,7 +38,8 @@ public static class GameRegistrationExtensions
         if (!settings.Enabled)
             return services;
 
-        var manifest = LoadManifest(manifestPath ?? Path.Combine(AppContext.BaseDirectory, "game.json"), settings.FrontUrl);
+        var path = manifestPath ?? Path.Combine(AppContext.BaseDirectory, "game.json");
+        var manifest = LoadManifest(path, settings.FrontUrl) with { Version = ServiceVersion.Current };
         services.AddOptions<GameRegistrationSettings>().Bind(section);
         services.TryAddSingleton<IIntegrationEventPublisher, RabbitIntegrationEventPublisher>();
         services.AddSingleton(manifest);

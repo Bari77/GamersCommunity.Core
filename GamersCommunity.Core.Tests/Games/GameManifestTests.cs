@@ -1,6 +1,9 @@
 using GamersCommunity.Core.Enums;
 using GamersCommunity.Core.Events;
 using GamersCommunity.Core.Games;
+using GamersCommunity.Core.Hosting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GamersCommunity.Core.Tests.Games;
 
@@ -53,6 +56,33 @@ public sealed class GameManifestTests : IDisposable
         Assert.Equal("chessarena", received.Id);
         Assert.Equal("clubs", received.Navigation[0].Query!["type"]);
         Assert.Equal(["Create"], received.Resources[1].Private);
+    }
+
+    [Fact]
+    public void Carries_the_version_of_the_microservice_on_the_bus()
+    {
+        var json = IntegrationEventSerializer.Serialize((object)new GameAnnouncedEvent { Game = Load(Json) with { Version = "0.1.3" } });
+
+        Assert.Equal("0.1.3", IntegrationEventSerializer.Deserialize<GameAnnouncedEvent>(json)!.Game.Version);
+    }
+
+    [Fact]
+    public void Announces_the_running_version_whatever_the_file_says()
+    {
+        File.WriteAllText(_path, Json.Replace("\"slug\"", "\"version\": \"9.9.9\", \"slug\"", StringComparison.Ordinal));
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["GameRegistration:Enabled"] = "true",
+                ["GameRegistration:FrontUrl"] = "https://chess.example",
+            })
+            .Build();
+        var services = new ServiceCollection();
+
+        services.AddGameRegistration(configuration, _path);
+
+        var manifest = Assert.IsType<GameManifest>(services.Single(s => s.ServiceType == typeof(GameManifest)).ImplementationInstance);
+        Assert.Equal(ServiceVersion.Current, manifest.Version);
     }
 
     [Theory]

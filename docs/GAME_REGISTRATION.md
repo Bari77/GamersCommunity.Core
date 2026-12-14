@@ -28,6 +28,10 @@ configuration:
 `FrontUrl` is the root that holds the language folders of a production build (`fr-FR/`, `en-US/`): the shell reads
 `remoteEntry.json` and the logo in the folder of the language it is showing, or at the root under `ng serve`.
 
+The announcement also carries `version`, the version of the running microservice (`ServiceVersion.Current`: the
+`APP_VERSION` variable that the images set from their `staging/x.y.z` or `release/x.y.z` tag). It is never written in
+`game.json`; the administration dashboard shows it.
+
 Set `GameRegistration:Enabled` to `false` to keep a microservice out of the platform.
 
 ## Rules
