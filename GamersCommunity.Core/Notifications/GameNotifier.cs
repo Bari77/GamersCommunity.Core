@@ -1,0 +1,38 @@
+using GamersCommunity.Core.Events;
+using GamersCommunity.Core.Games;
+using Serilog;
+
+namespace GamersCommunity.Core.Notifications;
+
+/// <summary>
+/// Publishes <see cref="GameNotificationRequestedEvent"/> on <see cref="IntegrationExchanges.GameNotifications"/>.
+/// </summary>
+public sealed class GameNotifier(GameManifest manifest, IIntegrationEventPublisher publisher, ILogger logger) : IGameNotifier
+{
+    public async Task NotifyAsync(GameNotification notification, CancellationToken ct = default)
+    {
+        var recipients = notification.Recipients.Where(r => r != Guid.Empty).Distinct().ToList();
+        if (recipients.Count == 0)
+            return;
+
+        notification = notification with { Recipients = recipients };
+        var errors = GameNotificationValidator.Validate(notification, manifest);
+        if (errors.Count > 0)
+        {
+            logger.Error("Dropped notification '{Kind}': {Errors}", notification.Kind, string.Join(" ", errors));
+            return;
+        }
+
+        try
+        {
+            await publisher.PublishAsync(
+                IntegrationExchanges.GameNotifications,
+                new GameNotificationRequestedEvent { Game = manifest.Slug, Notification = notification },
+                ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.Error(ex, "Could not send notification '{Kind}' to the Platform.", notification.Kind);
+        }
+    }
+}

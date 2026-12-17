@@ -11,4 +11,6 @@ public static class IntegrationEventTypes
 
     public const string GameCatalog = "game.catalog";
     public const string GameDiscoveryRequested = "game.discovery.requested";
+
+    public const string GameNotificationRequested = "game.notification.requested";
 }

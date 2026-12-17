@@ -45,6 +45,12 @@ public sealed record GameManifest
     public IReadOnlyList<GameResourceManifest> Resources { get; init; } = [];
 
     /// <summary>
+    /// Kinds of notification the game sends through the platform notification center (see
+    /// <see cref="Notifications.IGameNotifier"/>). A notification of an undeclared kind is refused.
+    /// </summary>
+    public IReadOnlyList<GameNotificationTypeManifest> Notifications { get; init; } = [];
+
+    /// <summary>
     /// Version of the game's microservice (<see cref="Hosting.ServiceVersion"/>), filled at startup: never written in
     /// <c>game.json</c>. Null when unknown, and from games built before Core 10.5.0.
     /// </summary>

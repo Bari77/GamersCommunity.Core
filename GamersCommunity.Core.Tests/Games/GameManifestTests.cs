@@ -2,6 +2,7 @@ using GamersCommunity.Core.Enums;
 using GamersCommunity.Core.Events;
 using GamersCommunity.Core.Games;
 using GamersCommunity.Core.Hosting;
+using GamersCommunity.Core.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,6 +23,9 @@ public sealed class GameManifestTests : IDisposable
           "resources": [
             { "name": "Health", "type": "INFRA", "public": ["Check"] },
             { "name": "Clubs", "public": ["Get"], "private": ["Create"] }
+          ],
+          "notifications": [
+            { "key": "club_invite", "label": { "en": "Club invitations", "fr": "Invitations de club" }, "enabledByDefault": false }
           ]
         }
         """;
@@ -42,6 +46,9 @@ public sealed class GameManifestTests : IDisposable
         Assert.Equal("Clubs FR", game.Navigation[0].Label["fr"]);
         Assert.Equal(BusServiceTypeEnum.INFRA, game.Resources[0].Type);
         Assert.Equal(BusServiceTypeEnum.DATA, game.Resources[1].Type);
+        Assert.Equal("club_invite", game.Notifications[0].Key);
+        Assert.Equal("Invitations de club", game.Notifications[0].Label["fr"]);
+        Assert.False(game.Notifications[0].EnabledByDefault);
     }
 
     [Fact]
@@ -83,6 +90,7 @@ public sealed class GameManifestTests : IDisposable
 
         var manifest = Assert.IsType<GameManifest>(services.Single(s => s.ServiceType == typeof(GameManifest)).ImplementationInstance);
         Assert.Equal(ServiceVersion.Current, manifest.Version);
+        Assert.Equal(typeof(GameNotifier), services.Single(s => s.ServiceType == typeof(IGameNotifier)).ImplementationType);
     }
 
     [Theory]
@@ -101,6 +109,7 @@ public sealed class GameManifestTests : IDisposable
     [InlineData("[\"Get\"], \"private\": [\"Create\"]", "[]", "declares no action")]
     [InlineData("[\"Get\"], \"private\": [\"Create\"]", "[\"create\"]", "cannot be public")]
     [InlineData("\"genre\"", "\"gender\"", "not readable")]
+    [InlineData("\"club_invite\"", "\"club-invite\"", "Notification key")]
     public void Refuses_a_manifest_that_breaks_a_rule(string valid, string broken, string expected)
     {
         Assert.Contains(valid, Json, StringComparison.Ordinal);

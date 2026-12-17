@@ -42,6 +42,7 @@ public static partial class GameManifestValidator
             ValidateLink(manifest.Search, errors);
 
         ValidateResources(manifest.Resources, errors);
+        ValidateNotifications(manifest.Notifications, errors);
         return errors;
     }
 
@@ -99,9 +100,30 @@ public static partial class GameManifestValidator
         }
     }
 
-    private static bool IsInnerPath(string path)
+    private static void ValidateNotifications(IReadOnlyList<GameNotificationTypeManifest> notifications, List<string> errors)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var notification in notifications)
+        {
+            if (!NotificationKeyFormat().IsMatch(notification.Key))
+                errors.Add($"Notification key '{notification.Key}' must be lowercase words separated by single underscores.");
+            else if (!keys.Add(notification.Key))
+                errors.Add($"Notification '{notification.Key}' is declared twice.");
+
+            if (!notification.Label.TryGetValue("en", out var label) || string.IsNullOrWhiteSpace(label))
+                errors.Add($"Notification '{notification.Key}' needs an 'en' label.");
+        }
+    }
+
+    /// <summary>
+    /// Path inside a game, as used by links and notifications.
+    /// </summary>
+    internal static bool IsInnerPath(string path)
         => path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal);
 
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
     private static partial Regex SlugFormat();
+
+    [GeneratedRegex("^[a-z0-9]+(_[a-z0-9]+)*$")]
+    private static partial Regex NotificationKeyFormat();
 }

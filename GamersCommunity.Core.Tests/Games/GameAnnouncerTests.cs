@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using GamersCommunity.Core.Events;
 using GamersCommunity.Core.Games;
+using GamersCommunity.Core.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -74,7 +75,10 @@ public class GameAnnouncerTests
 
         services.AddGameRegistration(Configuration("false"), "missing.json");
 
-        Assert.Empty(services);
+        // Only the notifier stays, as a sink, so that game services that send notifications still resolve.
+        var notifier = Assert.Single(services);
+        Assert.Equal(typeof(IGameNotifier), notifier.ServiceType);
+        Assert.Equal(typeof(NullGameNotifier), notifier.ImplementationType);
     }
 
     [Fact]

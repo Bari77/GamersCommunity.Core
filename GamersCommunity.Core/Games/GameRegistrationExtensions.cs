@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using GamersCommunity.Core.Events;
 using GamersCommunity.Core.Hosting;
+using GamersCommunity.Core.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -22,7 +23,8 @@ public static class GameRegistrationExtensions
     };
 
     /// <summary>
-    /// Announces the game described by <c>game.json</c> to the Platform and the Gateway.
+    /// Announces the game described by <c>game.json</c> to the Platform and the Gateway, and registers
+    /// <see cref="IGameNotifier"/> for the notification kinds it declares.
     /// </summary>
     /// <param name="services">Service collection of the game's consumer.</param>
     /// <param name="configuration">Configuration holding the <c>GameRegistration</c> section.</param>
@@ -36,13 +38,17 @@ public static class GameRegistrationExtensions
         var section = configuration.GetSection(GameRegistrationSettings.SectionName);
         var settings = section.Get<GameRegistrationSettings>() ?? new GameRegistrationSettings();
         if (!settings.Enabled)
+        {
+            services.TryAddSingleton<IGameNotifier, NullGameNotifier>();
             return services;
+        }
 
         var path = manifestPath ?? Path.Combine(AppContext.BaseDirectory, "game.json");
         var manifest = LoadManifest(path, settings.FrontUrl) with { Version = ServiceVersion.Current };
         services.AddOptions<GameRegistrationSettings>().Bind(section);
         services.TryAddSingleton<IIntegrationEventPublisher, RabbitIntegrationEventPublisher>();
         services.AddSingleton(manifest);
+        services.TryAddSingleton<IGameNotifier, GameNotifier>();
         services.AddGameDiscoveryResponder(manifest.Id);
         services.AddHostedService<GameAnnouncer>();
         return services;

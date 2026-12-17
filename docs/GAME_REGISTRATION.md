@@ -9,6 +9,9 @@ A game introduces itself to the platform. Nothing outside its repository names i
    (at startup, on each change, on each discovery request, and every 5 minutes).
 4. The Gateway routes a game only when it knows its manifest **and** the Platform lists it as enabled.
 
+Kinds of notification the game sends are declared in the same file (`notifications`): see
+[GAME_NOTIFICATIONS.md](GAME_NOTIFICATIONS.md).
+
 ## Discovery on demand
 
 The Gateway keeps routes in memory only. Instead of every game repeating itself every few seconds, a service that just
