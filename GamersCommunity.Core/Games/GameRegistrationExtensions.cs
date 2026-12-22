@@ -48,7 +48,8 @@ public static class GameRegistrationExtensions
         services.AddOptions<GameRegistrationSettings>().Bind(section);
         services.TryAddSingleton<IIntegrationEventPublisher, RabbitIntegrationEventPublisher>();
         services.AddSingleton(manifest);
-        services.TryAddSingleton<IGameNotifier, GameNotifier>();
+        // Scoped: with an outbox, it writes in the DbContext of the message being handled.
+        services.TryAddScoped<IGameNotifier, GameNotifier>();
         services.AddGameDiscoveryResponder(manifest.Id);
         services.AddHostedService<GameAnnouncer>();
         return services;

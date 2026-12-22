@@ -1,4 +1,3 @@
-using GamersCommunity.Core.Enums;
 using GamersCommunity.Core.Rabbit;
 using GamersCommunity.Core.Serialization;
 using Serilog;
@@ -17,40 +16,26 @@ public sealed class PlatformConversationsClient(IRabbitRpcClient rpc, ILogger lo
         string? pictureUrl,
         Guid ownerUserPublicId,
         CancellationToken ct = default) =>
-        CallVoidAsync("ENSURE_GUILD", new
-        {
-            ManagedKey = managedKey,
-            Title = title,
-            PictureUrl = pictureUrl,
-            OwnerUserPublicId = ownerUserPublicId,
-        }, ct);
+        CallVoidAsync(ManagedChannelRequests.Ensure(managedKey, title, pictureUrl, ownerUserPublicId), ct);
 
     public Task AddManagedChannelMemberAsync(string managedKey, Guid userPublicId, CancellationToken ct = default) =>
-        CallVoidAsync("ADD_GUILD_MEMBER", new { ManagedKey = managedKey, UserPublicId = userPublicId }, ct);
+        CallVoidAsync(ManagedChannelRequests.AddMember(managedKey, userPublicId), ct);
 
     public Task RemoveManagedChannelMemberAsync(string managedKey, Guid userPublicId, CancellationToken ct = default) =>
-        CallVoidAsync("REMOVE_GUILD_MEMBER", new { ManagedKey = managedKey, UserPublicId = userPublicId }, ct);
+        CallVoidAsync(ManagedChannelRequests.RemoveMember(managedKey, userPublicId), ct);
 
     public Task DeleteManagedChannelAsync(string managedKey, CancellationToken ct = default) =>
-        CallVoidAsync("DELETE_GUILD", new { ManagedKey = managedKey }, ct);
+        CallVoidAsync(ManagedChannelRequests.Delete(managedKey), ct);
 
-    private async Task CallVoidAsync(string action, object data, CancellationToken ct)
+    private async Task CallVoidAsync(BusMessage request, CancellationToken ct)
     {
-        var payload = JsonSafe.Serialize(new BusMessage
-        {
-            Type = BusServiceTypeEnum.DATA,
-            Resource = "Conversations",
-            Action = action,
-            Data = JsonSafe.Serialize(data),
-        });
-
         try
         {
-            await rpc.CallAsync(PlatformQueues.Default, payload, ct);
+            await rpc.CallAsync(PlatformQueues.Default, JsonSafe.Serialize(request), ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.Error(ex, "Platform did not apply managed Whispers action {Action}.", action);
+            logger.Error(ex, "Platform did not apply managed Whispers action {Action}.", request.Action);
             throw;
         }
     }

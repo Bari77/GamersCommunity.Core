@@ -12,7 +12,8 @@ namespace GamersCommunity.Core.Events;
 /// RabbitMQ implementation of <see cref="IIntegrationEventPublisher"/>.
 /// </summary>
 /// <remarks>
-/// Register as a singleton: the connection and channel are reused across publications.
+/// Register as a singleton: the connection and channel are reused across publications. A publication ends once the
+/// broker confirmed it, and throws otherwise.
 /// </remarks>
 public sealed class RabbitIntegrationEventPublisher(IOptions<RabbitMQSettings> opts, ILogger logger)
     : IIntegrationEventPublisher, IAsyncDisposable
@@ -111,7 +112,9 @@ public sealed class RabbitIntegrationEventPublisher(IOptions<RabbitMQSettings> o
                 if (_connection is null || !_connection.IsOpen)
                     _connection = await _factory.CreateConnectionAsync(ct);
 
-                _channel = await _connection.CreateChannelAsync(cancellationToken: ct);
+                _channel = await _connection.CreateChannelAsync(
+                    new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
+                    ct);
             }
 
             if (_declaredExchanges.Add(exchange))

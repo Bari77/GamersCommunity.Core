@@ -40,8 +40,8 @@ off by game and by kind. The Platform never names a game: each game declares its
 ## Rules
 
 - `NotifyAsync` never throws: a notification that breaks a rule (undeclared kind, no `en` title, path outside the
-  game, more than 500 recipients, texts too long) or that the bus cannot take is logged and dropped. Check the logs
-  while developing.
+  game, more than 500 recipients, texts too long) is logged and dropped. Check the logs while developing.
+- With an outbox (`INTEGRATION_EVENTS.md`), a notification waits for a bus that is down; without one it is dropped.
 - `Recipients` are Platform user public ids (`Player.PlatformUserPublicId`). Leave out the user who caused the event.
 - `Path` is a path inside the game (`/guilds/42`); the Platform prefixes it with the game's root. Never an absolute URL.
 - Texts are plain text, written by the game in every language it supports; the shell shows the reader's language, or

@@ -23,6 +23,10 @@ namespace GamersCommunity.Core.Events;
 /// Delivery is at-least-once: implementations of <see cref="HandleAsync"/> must be idempotent and
 /// must discard an event older than the state they already hold.
 /// </para>
+/// <para>
+/// A failed event is tried again after each of <see cref="RetryDelays"/>, then kept in the <c>{Queue}.failed</c> queue.
+/// The next events do not wait for it. A transient subscriber drops it instead.
+/// </para>
 /// </remarks>
 public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts, ILogger logger) : BackgroundService
 {
@@ -52,6 +56,12 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
     /// long as the connection, and every instance gets its own, so that all of them receive every event.
     /// </summary>
     protected virtual bool Transient => false;
+
+    /// <summary>
+    /// Pauses between the attempts. Each one is a queue, so changing them leaves the former queue behind.
+    /// </summary>
+    protected virtual IReadOnlyList<TimeSpan> RetryDelays { get; } =
+        [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(10), TimeSpan.FromHours(1)];
 
     /// <summary>
     /// Handles one event. Unknown types should be ignored rather than throwing, so that a publisher
@@ -103,6 +113,7 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
                     cancellationToken: stoppingToken);
 
                 await channel.BasicQosAsync(0, PrefetchCount, false, stoppingToken);
+                await using var retries = Transient ? null : await EventRetries.OpenAsync(connection, Queue, RetryDelays, stoppingToken);
 
                 var consumer = new AsyncEventingBasicConsumer(channel);
                 consumer.ReceivedAsync += async (_, ea) =>
@@ -137,12 +148,15 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
 
                         await channel.BasicAckAsync(ea.DeliveryTag, false, stoppingToken);
                     }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        // Not acknowledged: the event comes back at the next start.
+                    }
                     catch (Exception ex)
                     {
                         failed = true;
                         trace.Activity?.SetStatus(ActivityStatusCode.Error);
-                        logger.Error(ex, "Failed to handle integration event on '{Queue}'.", Queue);
-                        await channel.BasicNackAsync(ea.DeliveryTag, false, requeue: false, cancellationToken: stoppingToken);
+                        await SetAsideAsync(channel, retries, ea, ex, stoppingToken);
                     }
                     finally
                     {
@@ -189,6 +203,40 @@ public abstract class IntegrationEventSubscriber(IOptions<RabbitMQSettings> opts
                     break;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Moves a failed event out of the way, and acknowledges it only once the broker holds the copy.
+    /// </summary>
+    private async Task SetAsideAsync(
+        IChannel channel,
+        EventRetries? retries,
+        BasicDeliverEventArgs ea,
+        Exception error,
+        CancellationToken stoppingToken)
+    {
+        if (retries is null)
+        {
+            logger.Error(error, "Failed to handle integration event on '{Queue}'; dropped, its publisher repeats it.", Queue);
+            await channel.BasicNackAsync(ea.DeliveryTag, false, requeue: false, cancellationToken: stoppingToken);
+            return;
+        }
+
+        try
+        {
+            if (await retries.SetAsideAsync(ea, stoppingToken) is { } delay)
+                logger.Warning(error, "Failed to handle integration event on '{Queue}'; next attempt in {Delay}.", Queue, delay);
+            else
+                logger.Error(error, "Gave up on an integration event of '{Queue}'; kept in '{FailedQueue}'.", Queue, EventRetries.FailedQueue(Queue));
+
+            await channel.BasicAckAsync(ea.DeliveryTag, false, stoppingToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.Error(ex, "Could not set aside an integration event of '{Queue}'; it goes back to the queue.", Queue);
+            await Task.Delay(ReconnectDelay, stoppingToken);
+            await channel.BasicNackAsync(ea.DeliveryTag, false, requeue: true, cancellationToken: stoppingToken);
         }
     }
 }

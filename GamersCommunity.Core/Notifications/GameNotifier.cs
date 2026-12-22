@@ -1,13 +1,15 @@
 using GamersCommunity.Core.Events;
 using GamersCommunity.Core.Games;
+using GamersCommunity.Core.Outbox;
 using Serilog;
 
 namespace GamersCommunity.Core.Notifications;
 
 /// <summary>
-/// Publishes <see cref="GameNotificationRequestedEvent"/> on <see cref="IntegrationExchanges.GameNotifications"/>.
+/// Publishes <see cref="GameNotificationRequestedEvent"/> on <see cref="IntegrationExchanges.GameNotifications"/>, through
+/// the outbox when the game has one.
 /// </summary>
-public sealed class GameNotifier(GameManifest manifest, IIntegrationEventPublisher publisher, ILogger logger) : IGameNotifier
+public sealed class GameNotifier(GameManifest manifest, IIntegrationEventPublisher publisher, ILogger logger, IOutbox? outbox = null) : IGameNotifier
 {
     public async Task NotifyAsync(GameNotification notification, CancellationToken ct = default)
     {
@@ -25,10 +27,15 @@ public sealed class GameNotifier(GameManifest manifest, IIntegrationEventPublish
 
         try
         {
-            await publisher.PublishAsync(
-                IntegrationExchanges.GameNotifications,
-                new GameNotificationRequestedEvent { Game = manifest.Slug, Notification = notification },
-                ct);
+            var request = new GameNotificationRequestedEvent { Game = manifest.Slug, Notification = notification };
+            if (outbox is null)
+            {
+                await publisher.PublishAsync(IntegrationExchanges.GameNotifications, request, ct);
+                return;
+            }
+
+            outbox.Add(IntegrationExchanges.GameNotifications, request);
+            await outbox.SaveAsync(ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
