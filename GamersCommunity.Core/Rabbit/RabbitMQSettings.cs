@@ -44,4 +44,10 @@ public class RabbitMQSettings
     /// default: 10s
     /// </summary>
     public required int Timeout { get; set; } = 10;
+
+    /// <summary>
+    /// How many messages a service handles at once. 1 handles them one by one.
+    /// default: 8
+    /// </summary>
+    public int MaxConcurrency { get; set; } = 8;
 }
