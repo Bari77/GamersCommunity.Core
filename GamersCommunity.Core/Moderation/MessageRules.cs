@@ -12,6 +12,10 @@ namespace GamersCommunity.Core.Moderation;
 /// </summary>
 public sealed partial class MessageRules : IMessageRules
 {
+    // Letters drawn alike in both alphabets, at the same position.
+    private const string CyrillicTwins = "авекмнорстухіјѕ";
+    private const string LatinTwins = "abekmhopctyxijs";
+
     private readonly string[] _blockedWords;
     private readonly string[] _allowedLinkHosts;
 
@@ -75,8 +79,8 @@ public sealed partial class MessageRules : IMessageRules
             : string.Equals(body.Trim(), recent.Trim(), StringComparison.Ordinal);
 
     /// <summary>
-    /// Lower case words without accents, one space apart; look-alike digits become letters and spaced letters
-    /// (<c>f.d.p</c>) are put back together.
+    /// Lower case words without accents, one space apart; look-alike digits become letters, a word mixing Latin and
+    /// Cyrillic goes back to one alphabet, and spaced letters (<c>f.d.p</c>) are put back together.
     /// </summary>
     private static string ToWords(string text)
     {
@@ -86,14 +90,14 @@ public sealed partial class MessageRules : IMessageRules
             if (CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.Format)
                 continue;
 
-            letters.Append(char.IsLetterOrDigit(c) || c is '@' or '$' ? char.ToLowerInvariant(c) : ' ');
+            letters.Append(char.IsLetterOrDigit(c) || c is '@' or '$' ? Plain(char.ToLowerInvariant(c)) : " ");
         }
 
         var words = new List<string>();
         var spelled = new StringBuilder();
         foreach (var token in letters.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            var word = token.Any(char.IsLetter) ? Unmask(token) : token;
+            var word = token.Any(char.IsLetter) ? OneAlphabet(Unmask(token)) : token;
             if (word.Length == 1 && char.IsLetter(word[0]))
             {
                 spelled.Append(word);
@@ -127,6 +131,37 @@ public sealed partial class MessageRules : IMessageRules
         '7' => 't',
         _ => c,
     }));
+
+    /// <summary>
+    /// Letters that Unicode does not split into a base letter and an accent.
+    /// </summary>
+    private static string Plain(char letter) => letter switch
+    {
+        'ß' => "ss",
+        'œ' => "oe",
+        'æ' => "ae",
+        'ø' => "o",
+        'ł' => "l",
+        'đ' => "d",
+        'ı' => "i",
+        _ => letter.ToString(),
+    };
+
+    /// <summary>
+    /// A word mixing both alphabets hides letters of one behind their twins of the other. It is read in Latin when
+    /// all its Cyrillic letters have a Latin twin, and in Cyrillic otherwise.
+    /// </summary>
+    private static string OneAlphabet(string token)
+    {
+        var cyrillic = token.Where(c => c is >= '\u0400' and <= '\u04FF').ToList();
+        if (cyrillic.Count == 0 || !token.Any(c => c is >= 'a' and <= 'z'))
+            return token;
+
+        var (from, to) = cyrillic.All(c => CyrillicTwins.Contains(c))
+            ? (CyrillicTwins, LatinTwins)
+            : (LatinTwins, CyrillicTwins);
+        return string.Concat(token.Select(c => from.IndexOf(c) is >= 0 and var at ? to[at] : c));
+    }
 
     [GeneratedRegex(@"(\p{L})\1{2,}")]
     private static partial Regex Stretched();

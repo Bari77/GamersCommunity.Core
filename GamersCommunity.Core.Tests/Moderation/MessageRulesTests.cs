@@ -22,6 +22,24 @@ public class MessageRulesTests
     [InlineData("what a niggggger")]
     [InlineData("ｓａｌｏｐｅ")]
     [InlineData("sal\u200Bope")]
+    [InlineData("s\u0430l\u043Epe")] // Cyrillic а and о.
+    [InlineData("nique ta sœur")]
+    [InlineData("¡HIJO DE PUTA!")]
+    [InlineData("Maricón")]
+    [InlineData("filhos da puta")]
+    [InlineData("du Hurensöhne")]
+    [InlineData("so eine Mißgeburt")]
+    [InlineData("pezzo di stronzo")]
+    [InlineData("vuile hoer")]
+    [InlineData("jebać Żydów")]
+    [InlineData("spierdalaj")]
+    [InlineData("SİKTİR")]
+    [InlineData("amına koyayım")]
+    [InlineData("Ты пидорас")]
+    [InlineData("иди на.хуй, с у к а")]
+    [InlineData("пид\u006F\u0070")] // Latin o and p.
+    [InlineData("9a7ba")]
+    [InlineData("نِيك يا شَرْمُوطَة")]
     public void Blocked_words_are_found_behind_their_disguises(string body) =>
         Assert.Equal("MESSAGE_BLOCKED_WORD", Refusal(body));
 
@@ -37,6 +55,16 @@ public class MessageRulesTests
     [InlineData("ilvl 480.5/489.2, v11.0/v11.1")]
     [InlineData("???")]
     [InlineData("Ищу гильдию")]
+    [InlineData("Нужен хил на 10го, 3k рио, DPSов хватает")]
+    [InlineData("Busco hermandad, caballero negro o cazador, hueso y huesos")]
+    [InlineData("Procuro guilda kkkkk, tanque preto")]
+    [InlineData("Hoer auf, ich suche eine Gilde, geht um 20 Uhr los")]
+    [InlineData("Cerco gilda, la guerra di Troia, sale e pepe")]
+    [InlineData("Ik zoek een guild, wil een kamer huren")]
+    [InlineData("Szukam gildii, wciskam pedał, łódź")]
+    [InlineData("AQ40 bu akşam, tank arıyorum, pic at")]
+    [InlineData("أبحث عن نقابة الليلة")]
+    [InlineData("On va mourir, suicide de groupe pour reset le boss")]
     public void Ordinary_messages_pass(string body) => Assert.Null(Refusal(body));
 
     [Theory]
