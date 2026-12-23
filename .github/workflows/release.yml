@@ -72,7 +72,7 @@ jobs:
         if: steps.ver.outputs.release == 'true'
         run: |
           dotnet nuget push "artifacts/*.nupkg" \
-            --source "https://nuget.pkg.github.com/Bari77/index.json" \
+            --source "https://nuget.pkg.github.com/GamersCommunity-Dev/index.json" \
             --api-key "${{ secrets.GITHUB_TOKEN }}" \
             --skip-duplicate
 

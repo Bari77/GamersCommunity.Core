@@ -6,7 +6,7 @@
 (or when a `vX.Y.Z` tag is pushed by hand). When that version has no tag yet, it:
 
 1. Aligns NuGet package versions with the version
-2. Packs + pushes to **GitHub Packages** (`nuget.pkg.github.com/Bari77`)
+2. Packs + pushes to **GitHub Packages** (`nuget.pkg.github.com/GamersCommunity-Dev`)
 3. Creates the `vX.Y.Z` tag and a **GitHub Release** with `.nupkg` attachments
 4. Wakes Renovate so consumers get their bump
 
