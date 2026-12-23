@@ -75,12 +75,14 @@ public class MessageRulesTests
             ("MessageRules:BlockedWords:0", "Pokéball"),
             ("MessageRules:AllowedWords:0", "kys"),
             ("MessageRules:AllowedLinkHosts:0", "twitch.tv"),
-            ("MessageRules:RepeatWindowMinutes", "5"));
+            ("MessageRules:RepeatWindowMinutes", "5"),
+            ("GameRegistration:FrontUrl", "https://gc.example/games/chess"));
 
         Assert.Equal("MESSAGE_BLOCKED_WORD", Refusal(rules, "une pokeball"));
         Assert.Equal("MESSAGE_BLOCKED_WORD", Refusal(rules, "salope"));
         Assert.Null(Refusal(rules, "kys"));
         Assert.Null(Refusal(rules, "https://twitch.tv/ada et https://wowhead.com"));
+        Assert.Null(Refusal(rules, "ma guilde : https://gc.example/chess-arena/guilds/1"));
         Assert.Equal(TimeSpan.FromMinutes(5), rules.RepeatWindow);
     }
 

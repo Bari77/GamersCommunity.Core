@@ -6,7 +6,8 @@ namespace GamersCommunity.Core.Moderation;
 public static class MessageRulesServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="IMessageRules"/>.
+    /// Registers <see cref="IMessageRules"/>. Links to the site itself always pass: its host comes from
+    /// <c>GameRegistration:FrontUrl</c>.
     /// </summary>
     /// <param name="services">Services of the consumer.</param>
     /// <param name="configuration">Configuration holding the optional <c>MessageRules</c> section.</param>
@@ -16,6 +17,9 @@ public static class MessageRulesServiceCollectionExtensions
         IConfiguration configuration,
         params string[] allowedLinkHosts)
     {
+        if (Uri.TryCreate(configuration["GameRegistration:FrontUrl"], UriKind.Absolute, out var front))
+            allowedLinkHosts = [.. allowedLinkHosts, front.Host];
+
         services.AddOptions<MessageRulesOptions>()
             .Configure(options => options.AllowedLinkHosts.AddRange(allowedLinkHosts))
             .Bind(configuration.GetSection(MessageRulesOptions.SectionName))
