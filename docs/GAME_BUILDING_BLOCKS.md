@@ -9,6 +9,7 @@ Look here before writing a helper in a game: a copy in each game ends up behavin
 | Open the caller's player sheet, linked to that account | `PlayerAccounts.GetOrCreateAsync<Player>` (the player implements `IGamePlayer`) |
 | Whose player sheet the caller has | `CallerAuth` |
 | Mutes and bans, friends, managed Whispers channels | `IPlatformSanctionsClient`, `IPlatformFriendsClient`, `IPlatformConversationsClient` |
+| Whether the caller moderates the game (site or game role) | `IPlatformModeratorsClient` |
 | Store a widget layout | `WorkspaceLayout.Normalize` |
 | Show a layout to a visitor | `PlayerPages.ForVisitorAsync` for a player; `WorkspaceLayout.Filter` with the ranks for a guild or team |
 | Pictures, videos, streams of a player | subclass of `PlayerMediaService<TContext, TPlayer, TEntity>` (the entity implements `IPlayerMedia`) |

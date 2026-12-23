@@ -83,6 +83,38 @@ public class PlatformClientsTests
     }
 
     [Fact]
+    public async Task Only_a_moderator_of_the_game_passes_and_the_role_is_read_every_time()
+    {
+        var isModerator = true;
+        var rpc = new StubRpcClient(_ => isModerator ? """{"isModerator":true}""" : """{"isModerator":false}""");
+        var moderators = new PlatformModeratorsClient(rpc, Logger.None);
+
+        await moderators.EnsureGameModeratorAsync(Publish, "chessarena");
+        isModerator = false;
+        var refusal = await Assert.ThrowsAsync<ForbiddenException>(() => moderators.EnsureGameModeratorAsync(Publish, "chessarena"));
+
+        Assert.Equal("FORBIDDEN", refusal.Code);
+        Assert.Equal(2, rpc.Calls.Count);
+        var (queue, message) = rpc.Calls[0];
+        Assert.Equal("platform_queue", queue);
+        Assert.Equal(("Users", "IsGameModerator", "subject"), (message.Resource, message.Action, message.Caller?.Subject));
+        Assert.Equal("""{"gameId":"chessarena"}""", message.Data);
+    }
+
+    [Fact]
+    public async Task Moderator_check_fails_closed()
+    {
+        var unknown = new PlatformModeratorsClient(new StubRpcClient(_ => throw new RpcException("UNAUTHORIZED")), Logger.None);
+        var down = new PlatformModeratorsClient(new StubRpcClient(_ => throw new RpcException("TIMEOUT")), Logger.None);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => unknown.EnsureGameModeratorAsync(Publish, "chessarena"));
+        Assert.Equal(
+            "ROLES_UNAVAILABLE",
+            (await Assert.ThrowsAsync<InternalServerErrorException>(() => down.EnsureGameModeratorAsync(Publish, "chessarena"))).Code);
+        await Assert.ThrowsAsync<UnauthorizedException>(() => down.EnsureGameModeratorAsync(new BusMessage(), "chessarena"));
+    }
+
+    [Fact]
     public async Task Managed_channels_use_the_platform_contract()
     {
         var rpc = new StubRpcClient(_ => "null");
