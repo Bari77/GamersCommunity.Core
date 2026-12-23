@@ -26,6 +26,7 @@ public sealed class PlatformStub : IAsyncDisposable
         [
             new PlatformStubService("Users", _calls, m => $$"""{"userPublicId":"{{UserOf(Guid.Parse(m.Caller!.Subject!))}}","banned":false,"activeMute":null,"isModerator":{{(m.Caller.Subject == Moderator.ToString() ? "true" : "false")}}}"""),
             new PlatformStubService("Friends", _calls, _ => """{"areFriends":true}"""),
+            new PlatformStubService("Reports", _calls, _ => "{}"),
             new PlatformStubService("Conversations", _calls, _ => "true"),
         ]);
         _listening = new PlatformStubConsumer(Options.Create(broker), router) { QUEUE = PlatformQueues.Default }

@@ -115,6 +115,28 @@ public class PlatformClientsTests
     }
 
     [Fact]
+    public async Task A_report_quotes_the_message_for_the_caller_and_fits_the_column()
+    {
+        var rpc = new StubRpcClient(_ => "{}");
+        var reports = new PlatformReportsClient(rpc);
+
+        await reports.ReportMessageAsync(Publish, A, "Chess Arena chat", "rude", "/chess-arena");
+        await reports.ReportMessageAsync(Publish, A, "Chess Arena chat", new string('x', 2000), null);
+
+        var (queue, message) = rpc.Calls[0];
+        Assert.Equal("platform_queue", queue);
+        Assert.Equal(("Reports", "Create", "subject"), (message.Resource, message.Action, message.Caller?.Subject));
+        var data = JObject.Parse(message.Data!);
+        Assert.Equal(A.ToString(), (string?)data["targetPublicId"]);
+        Assert.Equal("[Chess Arena chat] “rude”", (string?)data["reason"]);
+        Assert.Equal("/chess-arena", (string?)data["linkUrl"]);
+        var cut = (string?)JObject.Parse(rpc.Calls[1].Message.Data!)["reason"];
+        Assert.Equal(1000, cut!.Length);
+        Assert.EndsWith("x…”", cut);
+        await Assert.ThrowsAsync<UnauthorizedException>(() => reports.ReportMessageAsync(new BusMessage(), A, "", "", null));
+    }
+
+    [Fact]
     public async Task Managed_channels_use_the_platform_contract()
     {
         var rpc = new StubRpcClient(_ => "null");

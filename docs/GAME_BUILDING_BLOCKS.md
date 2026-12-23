@@ -10,6 +10,8 @@ Look here before writing a helper in a game: a copy in each game ends up behavin
 | Whose player sheet the caller has | `CallerAuth` |
 | Mutes and bans, friends, managed Whispers channels | `IPlatformSanctionsClient`, `IPlatformFriendsClient`, `IPlatformConversationsClient` |
 | Whether the caller moderates the game (site or game role) | `IPlatformModeratorsClient` |
+| Refuse blocked words, unknown links and repeated messages in a public chat | `AddMessageRules(configuration, allowed sites)`, then `IMessageRules.EnsureAllowed`; the `MessageRules` settings add words and sites (`MessageRules__BlockedWords__0`) |
+| Let players report a message | `IPlatformReportsClient` |
 | Store a widget layout | `WorkspaceLayout.Normalize` |
 | Show a layout to a visitor | `PlayerPages.ForVisitorAsync` for a player; `WorkspaceLayout.Filter` with the ranks for a guild or team |
 | Pictures, videos, streams of a player | subclass of `PlayerMediaService<TContext, TPlayer, TEntity>` (the entity implements `IPlayerMedia`) |
