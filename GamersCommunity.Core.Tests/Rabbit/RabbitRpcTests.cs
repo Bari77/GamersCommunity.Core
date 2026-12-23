@@ -1,3 +1,4 @@
+using System.Net;
 using GamersCommunity.Core.Enums;
 using GamersCommunity.Core.Exceptions;
 using GamersCommunity.Core.Rabbit;
@@ -77,10 +78,31 @@ public sealed class RabbitRpcTests : IAsyncLifetime
         var garbage = await Assert.ThrowsAsync<RpcException>(() => client.CallAsync(_queue, "not json"));
 
         Assert.Equal("TAKEN", application.Code);
-        Assert.StartsWith("Already used", application.Message);
+        Assert.Equal("Already used", application.Message);
+        Assert.True(application.IsRefusal);
+        Assert.Equal(HttpStatusCode.BadRequest, application.StatusCode);
+        Assert.All([bug, missing, garbage], e => Assert.Equal(HttpStatusCode.InternalServerError, e.StatusCode));
         Assert.Equal("MS_ERROR", bug.Code);
         Assert.Equal("SERVICE_NOT_FOUND", missing.Code);
         Assert.Equal("DESERIALIZE_ERROR", garbage.Code);
+    }
+
+    [Theory]
+    [InlineData(400, HttpStatusCode.BadRequest)]
+    [InlineData(404, HttpStatusCode.NotFound)]
+    [InlineData(200, HttpStatusCode.InternalServerError)]
+    [InlineData(504, HttpStatusCode.InternalServerError)]
+    [InlineData(null, HttpStatusCode.InternalServerError)]
+    public void Only_a_refusal_keeps_its_status(int? status, HttpStatusCode expected) =>
+        Assert.Equal(expected, new RpcException("CODE", "message", null, status).StatusCode);
+
+    [Fact]
+    public void Reads_the_answer_of_a_service_that_sends_no_status()
+    {
+        var envelope = JsonSafe.Deserialize<RpcEnvelope<string?>>("""{"ok":false,"error":{"code":"TAKEN","message":"Already used"}}""");
+
+        Assert.Equal("TAKEN", envelope?.Error?.Code);
+        Assert.Null(envelope?.Error?.Status);
     }
 
     [RabbitFact]

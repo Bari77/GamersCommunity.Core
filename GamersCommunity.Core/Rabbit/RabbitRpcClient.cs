@@ -8,6 +8,7 @@ using Newtonsoft.Json;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using Serilog;
+using Serilog.Events;
 
 namespace GamersCommunity.Core.Rabbit;
 
@@ -84,20 +85,23 @@ public sealed class RabbitRpcClient : IRabbitRpcClient, IAsyncDisposable
                     if (!envelope.Ok)
                     {
                         var rpcContext = TryReadBusMessageContext(payload);
-                        _logger.Warning(
+                        var error = new RpcException(
+                            envelope.Error?.Code ?? "ERROR",
+                            envelope.Error?.Message ?? "Unknown error",
+                            envelope.Error?.Details,
+                            envelope.Error?.Status);
+                        _logger.Write(
+                            error.IsRefusal ? LogEventLevel.Information : LogEventLevel.Warning,
                             "RPC error from queue '{Queue}' (corrId={CorrelationId}, resource={Resource}, action={Action}, type={Type}): [{Code}] {Message}",
                             queue,
                             correlationId,
                             rpcContext.Resource ?? "-",
                             rpcContext.Action ?? "-",
                             rpcContext.Type ?? "-",
-                            envelope.Error?.Code ?? "ERROR",
+                            error.Code,
                             envelope.Error?.Message ?? "Unknown error");
 
-                        throw new RpcException(
-                            envelope.Error?.Code ?? "ERROR",
-                            envelope.Error?.Message ?? "Unknown error",
-                            envelope.Error?.Details);
+                        throw error;
                     }
 
                     tcs.TrySetResult(envelope.Data ?? string.Empty);
@@ -180,6 +184,10 @@ public sealed class RabbitRpcClient : IRabbitRpcClient, IAsyncDisposable
                     "TIMEOUT",
                     $"No response received within the timeout period ({_settings.Timeout}s).");
             }
+        }
+        catch (AppException refusal) when (refusal.IsRefusal)
+        {
+            throw;
         }
         catch
         {

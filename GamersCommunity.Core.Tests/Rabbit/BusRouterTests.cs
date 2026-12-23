@@ -23,7 +23,7 @@ public class BusRouterTests
     [Fact]
     public async Task Unknown_resource_is_not_found()
     {
-        var error = await Assert.ThrowsAsync<NotFoundException>(() =>
+        var error = await Assert.ThrowsAsync<InternalServerErrorException>(() =>
             _router.RouteAsync(new BusMessage { Resource = "Nope", Action = "List" }));
 
         Assert.Equal("SERVICE_NOT_FOUND", error.Code);
