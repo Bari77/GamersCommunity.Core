@@ -90,6 +90,6 @@ jobs:
       # Lets every consumer receive its GamersCommunity packages bump PR right away (DevKit docs/RENOVATE.md).
       - name: Trigger Renovate
         if: steps.ver.outputs.release == 'true'
-        run: gh api repos/Bari77/GamersCommunity.DevKit/dispatches -f event_type=gamerscommunity-release
+        run: gh api repos/GamersCommunity-Dev/DevKit/dispatches -f event_type=gamerscommunity-release
         env:
           GH_TOKEN: ${{ secrets.RENOVATE_TOKEN }}

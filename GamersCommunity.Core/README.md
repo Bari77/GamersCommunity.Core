@@ -50,7 +50,7 @@ git push origin v9.5.0
 This project is under active development.  
 If you encounter a bug, have a question, or want to suggest an improvement, please open an issue:
 
-👉 **Issues:** https://github.com/Bari77/GamersCommunity.Core/issues
+👉 **Issues:** https://github.com/GamersCommunity-Dev/Core/issues
 
 You can also reach out on your preferred social channel if applicable.
 
