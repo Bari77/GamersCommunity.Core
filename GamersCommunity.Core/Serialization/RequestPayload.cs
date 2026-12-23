@@ -1,12 +1,22 @@
 using System.Text.Json;
+using GamersCommunity.Core.Exceptions;
+using GamersCommunity.Core.Rabbit;
 
 namespace GamersCommunity.Core.Serialization;
 
 /// <summary>
-/// Helpers for update payloads, which only carry the fields the caller changed.
+/// Helpers to read the payload of a request.
 /// </summary>
 public static class RequestPayload
 {
+    /// <summary>
+    /// Payload of the message, refused when there is none.
+    /// </summary>
+    public static T Require<T>(BusMessage message) =>
+        string.IsNullOrWhiteSpace(message.Data)
+            ? throw new BadRequestException("DATA_MANDATORY", "Data mandatory")
+            : ConsumerParamParser.ToObject<T>(message.Data);
+
     /// <summary>
     /// Property names the payload actually carries. A deserialized request cannot tell a
     /// field the caller left out from one sent as null, yet the two mean opposite things:
