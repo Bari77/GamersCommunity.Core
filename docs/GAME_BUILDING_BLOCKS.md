@@ -26,6 +26,6 @@ Look here before writing a helper in a game: a copy in each game ends up behavin
 
 - `ConsumerFixture : ConsumerFixture<TContext>(Consumer.Program.Main)`, and a `ConsumerCollection` holding it (xUnit only finds collections in the test project).
 - `ConsumerTests`, `ConsumerCompositionTests` and `GameManifestTests` inherit the checks every game must pass: startup, announced actions, seeds, migrations, manifest.
-- `[IntegrationFact]` for the game's own scenarios; `PlatformStub.UserOf(caller)` is the account the stand-in Platform answers for a caller.
+- `[IntegrationFact]` for the game's own scenarios; `PlatformStub.UserOf(caller)` is the account the stand-in Platform answers for a caller. `PlatformStub.Moderator` is a caller who moderates the game.
 
 `Games.Template` shows the minimum.
