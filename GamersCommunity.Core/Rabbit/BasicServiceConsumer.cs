@@ -236,6 +236,13 @@ public abstract class BasicServiceConsumer(IOptions<RabbitMQSettings> opts, BusR
             {
                 return;
             }
+            catch (AppException refusal) when (refusal.IsRefusal)
+            {
+                logger.Information(
+                    "Message refused: type={Type}, resource={Resource}, action={Action}: [{Code}] {Reason}",
+                    message.Type, message.Resource, message.Action, refusal.Code, refusal.Message);
+                envelope = new RpcEnvelope<object>(false, null, new RpcError(refusal.Code, refusal.Message) { Status = (int)refusal.StatusCode });
+            }
             catch (Exception ex)
             {
                 failed = true;

@@ -28,7 +28,7 @@ public sealed class BusRouter
     /// <summary>
     /// Routes a message to the matching service based on <see cref="BusMessage.Type"/> and <see cref="BusMessage.Resource"/>.
     /// </summary>
-    /// <exception cref="NotFoundException">Thrown when no suitable service is registered.</exception>
+    /// <exception cref="InternalServerErrorException">Thrown when no suitable service is registered.</exception>
     public async Task<string> RouteAsync(BusMessage message, CancellationToken ct = default)
     {
         if (_scopeFactory is null)
@@ -51,11 +51,11 @@ public sealed class BusRouter
         try
         {
             if (service is null)
-                throw new NotFoundException("SERVICE_NOT_FOUND", $"No service found for {message.Type}/{message.Resource}");
+                throw new InternalServerErrorException("SERVICE_NOT_FOUND", $"No service found for {message.Type}/{message.Resource}");
 
             return await service.HandleAsync(message, ct);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException and not AppException { IsRefusal: true })
         {
             scope.Fail();
             throw;

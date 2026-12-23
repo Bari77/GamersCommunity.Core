@@ -18,6 +18,10 @@ The order only holds inside one process: before running two instances of a servi
 
 A message is acknowledged once handled and answered, errors included.
 
+An exception with a 4xx status (`BadRequestException`, `ForbiddenException`, `NotFoundException`...) is a **refusal**: its
+status travels in the answer, the Gateway returns it, and neither logs nor metrics count it as an error. Anything else is a
+failure, returned as a 500 and logged with its stack trace.
+
 - **Stop**: started messages get 7 s to finish; the others stay in the queue for the next instance.
 - **Crash**: unfinished messages are delivered again. A write that was saved just before the crash can then run twice.
 - **Lost connection**: messages are delivered again, and those this process already took are skipped (by correlation id).

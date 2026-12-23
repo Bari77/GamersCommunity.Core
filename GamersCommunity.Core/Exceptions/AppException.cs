@@ -26,4 +26,10 @@ public class AppException(HttpStatusCode statusCode, string code, string? messag
 
     /// <inheritdoc/>
     public HttpStatusCode StatusCode => statusCode;
+
+    /// <summary>
+    /// Whether the request was turned down (4xx) rather than failed: nothing is broken, so logs and metrics
+    /// must not report it as an error.
+    /// </summary>
+    public bool IsRefusal => (int)statusCode is >= 400 and < 500;
 }
