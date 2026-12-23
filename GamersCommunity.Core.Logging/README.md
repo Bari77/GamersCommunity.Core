@@ -174,7 +174,7 @@ Very useful when debugging sink or formatting problems.
 
 ## 💬 Feedback
 
-👉 Issues: https://github.com/Bari77/GamersCommunity.Core/issues
+👉 Issues: https://github.com/GamersCommunity-Dev/Core/issues
 
 Bug reports and suggestions are always appreciated.
 
