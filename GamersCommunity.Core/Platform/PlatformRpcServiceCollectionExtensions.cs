@@ -13,7 +13,7 @@ public static class PlatformRpcServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="IRabbitRpcClient"/> (without active-consumer gate) and the Platform
-    /// sanctions / conversations / friends clients.
+    /// sanctions / conversations / friends / identity clients.
     /// </summary>
     public static IServiceCollection AddPlatformRpcClients(this IServiceCollection services)
     {
@@ -26,6 +26,7 @@ public static class PlatformRpcServiceCollectionExtensions
         services.TryAddSingleton<IPlatformSanctionsClient, PlatformSanctionsClient>();
         services.TryAddSingleton<IPlatformConversationsClient, PlatformConversationsClient>();
         services.TryAddSingleton<IPlatformFriendsClient, PlatformFriendsClient>();
+        services.TryAddSingleton<IPlatformIdentityClient, PlatformIdentityClient>();
         return services;
     }
 }
