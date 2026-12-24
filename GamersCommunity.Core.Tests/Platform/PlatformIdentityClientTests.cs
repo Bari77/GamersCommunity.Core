@@ -44,6 +44,20 @@ public sealed class PlatformIdentityClientTests : IRabbitRpcClient
     }
 
     [Fact]
+    public async Task A_deleted_account_is_refused_even_when_it_was_known()
+    {
+        var account = Guid.NewGuid();
+        var message = new BusMessage { Caller = new CallerIdentity { Subject = account.ToString() } };
+        var identities = new PlatformIdentityClient(this, Logger.None);
+        Assert.Equal(User, await identities.FindUserPublicIdAsync(message, default));
+
+        identities.Forget(account);
+
+        await Assert.ThrowsAsync<UnauthorizedException>(() => identities.FindUserPublicIdAsync(message, default));
+        Assert.Equal(User, await identities.FindUserPublicIdAsync(Message, default));
+    }
+
+    [Fact]
     public async Task An_anonymous_caller_is_refused() =>
         await Assert.ThrowsAsync<UnauthorizedException>(
             () => new PlatformIdentityClient(this, Logger.None).FindUserPublicIdAsync(new BusMessage(), default));
