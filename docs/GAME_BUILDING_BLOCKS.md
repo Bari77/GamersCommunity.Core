@@ -19,6 +19,7 @@ Look here before writing a helper in a game: a copy in each game ends up behavin
 | Read the payload of a request | `RequestPayload.Require`; `SentFields` tells a field sent as null from one left out |
 | Search `Name#1234` | `SearchHandle.Split` |
 | Notifications, statistics, events | `GAME_NOTIFICATIONS.md`, `GAME_STATS.md`, `INTEGRATION_EVENTS.md` |
+| Give a player the data the game holds about them, and erase it with their account | `IAccountDataProvider` and `AddAccountData` (`ACCOUNT_DATA.md`) |
 
 `AddPlatformRpcClients()` registers the Platform clients.
 

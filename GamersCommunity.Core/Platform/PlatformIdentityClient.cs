@@ -16,12 +16,24 @@ namespace GamersCommunity.Core.Platform;
 /// </remarks>
 public sealed class PlatformIdentityClient(IRabbitRpcClient rpc, ILogger logger) : IPlatformIdentityClient
 {
-    private readonly ConcurrentDictionary<string, Guid> _known = new();
+    private readonly ConcurrentDictionary<string, Guid> _known = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Kept in memory only: a deleted account's last token expires within minutes.</summary>
+    private readonly ConcurrentDictionary<string, bool> _deleted = new(StringComparer.OrdinalIgnoreCase);
+
+    public void Forget(Guid accountId)
+    {
+        _deleted[accountId.ToString()] = true;
+        _known.TryRemove(accountId.ToString(), out _);
+    }
 
     public async Task<Guid?> FindUserPublicIdAsync(BusMessage message, CancellationToken ct = default)
     {
         if (message.Caller?.Subject is not { } subject || string.IsNullOrWhiteSpace(subject))
             throw new UnauthorizedException("UNAUTHORIZED", "Authenticated caller required");
+
+        if (_deleted.ContainsKey(subject))
+            throw new UnauthorizedException("UNAUTHORIZED", "This account was deleted");
 
         if (_known.TryGetValue(subject, out var known))
             return known;

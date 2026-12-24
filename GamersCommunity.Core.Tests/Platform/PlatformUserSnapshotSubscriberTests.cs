@@ -1,3 +1,4 @@
+using GamersCommunity.Core.AccountData;
 using GamersCommunity.Core.Events;
 using GamersCommunity.Core.Platform;
 using GamersCommunity.Core.Rabbit;
@@ -13,13 +14,16 @@ public sealed class PlatformUserSnapshotSubscriberTests : IDisposable
 {
     private static readonly DateTime Noon = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
     private readonly Guid _user = Guid.NewGuid();
+    private readonly Eraser _eraser = new();
     private readonly ServiceProvider _services;
     private readonly Subscriber _subscriber;
 
     public PlatformUserSnapshotSubscriberTests()
     {
         var database = Guid.NewGuid().ToString();
-        _services = new ServiceCollection().AddDbContext<GadgetDbContext>(o => o.UseInMemoryDatabase(database)).BuildServiceProvider();
+        _services = new ServiceCollection().AddDbContext<GadgetDbContext>(o => o.UseInMemoryDatabase(database))
+            .AddSingleton<IAccountDataProvider>(_eraser)
+            .BuildServiceProvider();
         _subscriber = new Subscriber(_services.GetRequiredService<IServiceScopeFactory>());
     }
 
@@ -51,6 +55,28 @@ public sealed class PlatformUserSnapshotSubscriberTests : IDisposable
         Assert.Empty(await SnapshotsAsync());
     }
 
+    [Fact]
+    public async Task A_deleted_user_is_erased_and_a_late_identity_does_not_bring_the_name_back()
+    {
+        var account = Guid.NewGuid();
+        await _subscriber.ReceiveAsync(Identity("Frodo", Noon));
+
+        await _subscriber.ReceiveAsync(new UserDeletedEvent { UserPublicId = _user, AccountId = account, OccurredAt = Noon.AddHours(1) });
+        await _subscriber.ReceiveAsync(Identity("Frodo", Noon.AddMinutes(30)));
+
+        Assert.Equal((account, _user), Assert.Single(_eraser.Erased));
+        Assert.Equal("", Assert.Single(await SnapshotsAsync()).Nickname);
+    }
+
+    [Fact]
+    public async Task A_deletion_that_names_nobody_erases_nothing()
+    {
+        await _subscriber.ReceiveAsync(new UserDeletedEvent { UserPublicId = _user });
+
+        Assert.Empty(_eraser.Erased);
+        Assert.Empty(await SnapshotsAsync());
+    }
+
     private UserIdentityChangedEvent Identity(string nickname, DateTime at) => new()
     {
         UserPublicId = _user,
@@ -64,6 +90,22 @@ public sealed class PlatformUserSnapshotSubscriberTests : IDisposable
     {
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<GadgetDbContext>().Set<PlatformUserSnapshot>().ToListAsync();
+    }
+
+    private sealed class Eraser : IAccountDataProvider
+    {
+        public List<(Guid AccountId, Guid UserPublicId)> Erased { get; } = [];
+
+        public Task<object?> ExportAsync(Guid accountId, CancellationToken ct = default) => Task.FromResult<object?>(null);
+
+        public Task<IReadOnlyList<AccountLeadership>> ListLeadershipsAsync(Guid accountId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<AccountLeadership>>([]);
+
+        public Task EraseAsync(Guid accountId, Guid userPublicId, CancellationToken ct = default)
+        {
+            Erased.Add((accountId, userPublicId));
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class Subscriber(IServiceScopeFactory scopes) : PlatformUserSnapshotSubscriber<GadgetDbContext>(
