@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GamersCommunity.Core.Enums;
+using GamersCommunity.Core.Events;
 using GamersCommunity.Core.Outbox;
 using GamersCommunity.Core.Platform;
 using GamersCommunity.Core.Rabbit;
@@ -127,6 +128,16 @@ public abstract class ConsumerFixture<TContext>(Func<string[], Task> main) : IAs
 
         using var document = JsonDocument.Parse(answer);
         return document.RootElement.Clone();
+    }
+
+    /// <summary>
+    /// Announces that a player deleted their account, as Platform does. The game handles it some time later.
+    /// </summary>
+    public async Task PublishUserDeletedAsync(Guid accountId, Guid userPublicId)
+    {
+        await using var publisher = new RabbitIntegrationEventPublisher(Options.Create(Broker), Serilog.Core.Logger.None);
+        await publisher.PublishAsync(
+            IntegrationExchanges.PlatformEvents, new UserDeletedEvent { AccountId = accountId, UserPublicId = userPublicId });
     }
 
     private async Task<int> CountOutboxAsync()
