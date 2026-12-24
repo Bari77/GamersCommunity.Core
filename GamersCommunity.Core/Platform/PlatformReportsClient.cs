@@ -14,18 +14,30 @@ public sealed class PlatformReportsClient(IRabbitRpcClient rpc) : IPlatformRepor
     // The Platform column holds 1000 characters.
     private const int MaxReasonLength = 1000;
 
-    public async Task ReportMessageAsync(
+    public Task ReportMessageAsync(
         BusMessage message,
         Guid authorPlatformUserPublicId,
         string source,
         string body,
         string? linkUrl,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        ReportContentAsync(
+            message,
+            new ReportedContent
+            {
+                AuthorPlatformUserPublicId = authorPlatformUserPublicId,
+                Source = source,
+                Body = body,
+                LinkUrl = linkUrl,
+            },
+            ct);
+
+    public async Task ReportContentAsync(BusMessage message, ReportedContent content, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(message.Caller?.Subject))
             throw new UnauthorizedException("UNAUTHORIZED", "Authenticated caller required");
 
-        var reason = $"[{source}] “{body}”";
+        var reason = $"[{content.Source}] “{content.Body}”";
         if (reason.Length > MaxReasonLength)
             reason = $"{reason[..(MaxReasonLength - 2)]}…”";
 
@@ -38,9 +50,11 @@ public sealed class PlatformReportsClient(IRabbitRpcClient rpc) : IPlatformRepor
                 Action = "Create",
                 Data = JsonSafe.Serialize(new CreateReportRequest
                 {
-                    TargetPublicId = authorPlatformUserPublicId,
+                    TargetPublicId = content.AuthorPlatformUserPublicId,
                     Reason = reason,
-                    LinkUrl = linkUrl,
+                    LinkUrl = content.LinkUrl,
+                    Rule = content.Rule,
+                    Details = content.Details,
                 }),
                 Caller = message.Caller,
             }),
@@ -54,5 +68,9 @@ public sealed class PlatformReportsClient(IRabbitRpcClient rpc) : IPlatformRepor
         public string Reason { get; init; } = "";
 
         public string? LinkUrl { get; init; }
+
+        public string? Rule { get; init; }
+
+        public string? Details { get; init; }
     }
 }

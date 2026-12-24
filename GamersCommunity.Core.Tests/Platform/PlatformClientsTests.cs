@@ -137,6 +137,25 @@ public class PlatformClientsTests
     }
 
     [Fact]
+    public async Task A_report_carries_the_rule_and_the_words_of_the_reporter()
+    {
+        var rpc = new StubRpcClient(_ => "{}");
+        IPlatformReportsClient reports = new PlatformReportsClient(rpc);
+
+        await reports.ReportContentAsync(Publish, new ReportedContent
+        {
+            AuthorPlatformUserPublicId = A,
+            Source = "Chess Arena chat",
+            Body = "rude",
+            Rule = "harassment",
+            Details = "Third time today",
+        });
+
+        var data = JObject.Parse(Assert.Single(rpc.Calls).Message.Data!);
+        Assert.Equal(("[Chess Arena chat] “rude”", "harassment", "Third time today"), ((string?)data["reason"], (string?)data["rule"], (string?)data["details"]));
+    }
+
+    [Fact]
     public async Task Managed_channels_use_the_platform_contract()
     {
         var rpc = new StubRpcClient(_ => "null");

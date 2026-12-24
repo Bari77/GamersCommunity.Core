@@ -21,4 +21,13 @@ public interface IPlatformReportsClient
         string body,
         string? linkUrl,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Same as <see cref="ReportMessageAsync"/>, with the rule the reporter chose and their own words.
+    /// </summary>
+    /// <param name="message">Request of the player who reports.</param>
+    /// <param name="content">What is reported, and why.</param>
+    /// <param name="ct">Cancellation token.</param>
+    Task ReportContentAsync(BusMessage message, ReportedContent content, CancellationToken ct = default) =>
+        ReportMessageAsync(message, content.AuthorPlatformUserPublicId, content.Source, content.Body, content.LinkUrl, ct);
 }

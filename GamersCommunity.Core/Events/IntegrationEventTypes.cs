@@ -15,4 +15,6 @@ public static class IntegrationEventTypes
     public const string GameDiscoveryRequested = "game.discovery.requested";
 
     public const string GameNotificationRequested = "game.notification.requested";
+
+    public const string GameContentRemoved = "game.content.removed";
 }
